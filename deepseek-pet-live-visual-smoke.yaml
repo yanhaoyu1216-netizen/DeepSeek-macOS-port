@@ -1,0 +1,8 @@
+task: 桌面宠物统一无PID工作态视觉验收
+goal: 只读确认当前目录中 monitor_server.py 存在，并输出一句“桌面宠物工作态验收完成”。不得修改任何文件。
+acceptance_commands: test -f monitor_server.py && sleep 25
+model: deepseek-v4-flash
+reasoning_effort: max
+project_access: read
+constraints: 禁止修改文件；禁止读取Keychain、用户配置或API Key；禁止访问外部网络；禁止执行Windows脚本。sleep仅用于给本机桌面宠物提供稳定视觉验收窗口。
+deliverables: 一句完成结论。

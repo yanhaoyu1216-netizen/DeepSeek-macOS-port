@@ -1,0 +1,8 @@
+task: 修复Worker真实Codex usage字段映射
+goal: 修复worker-integration/codex_worker_monitor.py对真实Codex turn.completed usage的映射。外层只提取到的安全字段结构为：input_tokens=39416、cached_input_tokens=39168、cache_write_input_tokens=0、output_tokens=273、reasoning_output_tokens=193；当前helper错误地产生全部0。正确向Monitor发送input_tokens、output_tokens、cached_tokens，其中cached_tokens映射cached_input_tokens且必须是input_tokens子集；不得重复计算reasoning_output_tokens或cache_write_input_tokens。保留对既有测试夹具/兼容字段的安全支持，非法、负数、布尔、cached大于input必须按现有隐私/一致性规则拒绝或夹紧，不能让整组合法usage归零。
+acceptance_commands: sh -n deepseek-worker && PYTHONDONTWRITEBYTECODE=1 python3 codex_worker_monitor.py --self-check && PYTHONDONTWRITEBYTECODE=1 python3 clients/whale_monitor_client.py --self-check
+model: deepseek-v4-flash
+reasoning_effort: max
+project_access: write
+constraints: 仅修改codex_worker_monitor.py及必要测试fixture/README；不得修改真实~/.codex/bin、Worker执行逻辑、Monitor后端、模型/配置/API Key/Keychain。只解析turn.completed的usage数值白名单，不记录或输出其他字段；不得访问真实Keychain/外网或执行Windows脚本。新增真实shape回归测试，断言39416/273/39168映射正确且reasoning/cache_write不双算。DeepSeek自行代码/安全/隐私审查。
+deliverables: 真实usage映射修复；回归测试；全部验收通过；DeepSeek自审结论。

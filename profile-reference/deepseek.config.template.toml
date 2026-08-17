@@ -1,0 +1,4 @@
+model = "deepseek-v4-flash"
+model_provider = "deepseek"
+model_reasoning_effort = "max"
+model_catalog_json = "/Users/<YOUR_MAC_USERNAME>/.codex/deepseek.models.json"

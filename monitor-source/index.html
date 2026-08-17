@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>DeepSeek Worker Monitor</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">◆</span>
+      <span class="brand-name">DeepSeek Worker Monitor</span>
+      <span class="badge">仅本机 127.0.0.1:4174</span>
+      <span class="badge model-badge">DeepSeek V4 Flash · Max</span>
+      <a class="usage-link" href="https://platform.deepseek.com/usage" target="_blank" rel="noopener noreferrer">开放平台用量</a>
+    </div>
+    <div class="summary-dock" id="summary-dock" aria-live="polite" aria-label="实时摘要">
+      <div class="dock-tasks" id="dock-tasks" hidden aria-label="正在运行的任务">
+        <span class="dock-task-count" id="dock-task-count">运行中 0</span>
+        <div class="dock-task-links" id="dock-task-links"></div>
+      </div>
+      <span class="dock-chip" id="retention-chip" hidden>
+        <span>保留</span>
+        <strong id="retention-chip-value">—</strong>
+      </span>
+      <span class="dock-chip clickable" id="dock-worker-chip" title="点击回到顶部（Worker 状态区）">
+        <span class="dock-dot" id="dock-worker-dot" aria-hidden="true"></span>
+        <span id="dock-worker-text">Worker 就绪</span>
+      </span>
+      <span class="dock-chip dock-balance clickable" id="dock-balance-chip" title="点击刷新余额">
+        <span>余额</span>
+        <strong id="dock-balance-value">—</strong>
+      </span>
+    </div>
+  </header>
+
+  <main>
+    <!-- Worker 状态区：真实进程状态，右侧余额小卡。 -->
+    <section class="status-grid">
+      <div class="card worker-card">
+        <div class="worker-card-content">
+          <div class="worker-card-copy">
+            <h2>Worker 状态</h2>
+            <div class="worker-status">
+              <span class="status-dot ready" aria-hidden="true"></span>
+              <div>
+                <div class="status-title" id="worker-status-title">正在检查 Worker 状态</div>
+                <div class="status-sub" id="worker-status-sub">仅检测本机的 DeepSeek Worker 进程</div>
+              </div>
+            </div>
+          </div>
+          <div class="worker-pet-wrap" aria-hidden="true">
+            <div class="worker-pet-stage" id="worker-pet-stage" data-state="resting">
+              <div class="worker-work-atmosphere">
+                <div class="worker-matrix-rain">
+                  <span class="worker-matrix-column worker-matrix-column-1">01<br>1<br>0<br>1</span>
+                  <span class="worker-matrix-column worker-matrix-column-2">1<br>0<br>1<br>0</span>
+                  <span class="worker-matrix-column worker-matrix-column-3">0<br>1<br>1<br>0</span>
+                  <span class="worker-matrix-column worker-matrix-column-4">1<br>1<br>0<br>1</span>
+                  <span class="worker-matrix-column worker-matrix-column-5">0<br>1<br>0<br>1</span>
+                  <span class="worker-matrix-column worker-matrix-column-6">1<br>0<br>1<br>1</span>
+                </div>
+                <span class="worker-screen-light"></span>
+                <span class="worker-screen-scan"></span>
+                <span class="worker-face-light"></span>
+                <span class="worker-keyboard-pulse worker-keyboard-pulse-left"></span>
+                <span class="worker-keyboard-pulse worker-keyboard-pulse-right"></span>
+              </div>
+              <img class="worker-pet" id="worker-pet" src="pet-resting.png" alt="">
+              <div class="worker-sleep-zs">
+                <img class="worker-sleep-z worker-sleep-z-near" src="sleep-z.png" alt="">
+                <img class="worker-sleep-z worker-sleep-z-middle" src="sleep-z.png" alt="">
+                <img class="worker-sleep-z worker-sleep-z-far" src="sleep-z.png" alt="">
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <aside class="card balance-card" aria-label="账户余额">
+        <div class="card-head">
+          <h2>账户余额</h2>
+          <button id="refresh-balance" class="small-btn" type="button">刷新</button>
+        </div>
+        <div class="account-list" id="account-list"></div>
+        <div class="balance-value" id="balance-value" hidden>—</div>
+        <div class="balance-detail" id="balance-detail" hidden></div>
+        <div class="balance-time" id="balance-time" hidden>尚未读取</div>
+        <div class="balance-error" id="balance-error" role="alert" hidden>余额读取失败，请稍后点击刷新重试</div>
+      </aside>
+    </section>
+
+    <section class="card compact-card" id="retention-card" hidden>
+      <h2>数据保留 <span class="section-note" id="retention-note"></span></h2>
+      <div class="retention-line" id="retention-line">—</div>
+    </section>
+
+    <div class="filter-bar" id="filter-bar" hidden>
+      <label class="filter-field">
+        <span>来源</span>
+        <select id="filter-source" aria-label="按来源筛选">
+          <option value="">全部来源</option>
+        </select>
+      </label>
+      <label class="filter-field">
+        <span>账户</span>
+        <select id="filter-account" aria-label="按账户筛选">
+          <option value="">全部账户</option>
+        </select>
+      </label>
+      <span class="filter-note" id="filter-note"></span>
+    </div>
+
+    <!-- 当前任务：只渲染真实事件与排队任务。 -->
+    <section class="card">
+      <h2>当前任务 <span class="section-note" id="active-summary">真实事件 · 统一记录</span></h2>
+      <div class="empty-state" id="current-empty">
+        <p class="empty-title" id="current-empty-title">正在读取任务状态</p>
+        <p class="empty-hint" id="current-empty-hint">正在从本机监视器获取任务列表。</p>
+      </div>
+      <ul class="task-list" id="current-tasks" hidden></ul>
+    </section>
+
+    <!-- 任务历史：按本机日期浏览的有界历史框，绝不自动混入其他日期。 -->
+    <section class="card history-card" aria-labelledby="history-title">
+      <div class="history-head">
+        <h2 id="history-title">任务历史 <span class="section-note">按本机日期 · 结束时间倒序</span></h2>
+        <div class="history-date-nav" role="group" aria-label="历史日期导航">
+          <button id="history-prev" class="small-btn" type="button" aria-label="查看前一天">前一天</button>
+          <input id="history-date" type="date" aria-label="选择历史日期">
+          <button id="history-next" class="small-btn" type="button" aria-label="查看后一天" disabled>后一天</button>
+          <button id="history-today" class="small-btn" type="button">今天</button>
+          <button id="history-yesterday" class="small-btn" type="button">昨天</button>
+        </div>
+      </div>
+      <div class="history-count" id="history-count" aria-live="polite">正在读取任务历史…</div>
+      <div class="history-scroll" id="history-scroll" role="region" aria-label="任务历史列表，可滚动浏览当天任务" tabindex="0">
+        <div class="empty-state" id="history-empty">
+          <p class="empty-title">正在读取任务历史</p>
+          <p class="empty-hint">正在从本机监视器获取该日任务。</p>
+        </div>
+        <ul class="task-list" id="history-tasks" hidden></ul>
+      </div>
+      <div class="history-end" id="history-end" hidden>
+        <span id="history-end-text"></span>
+        <button id="history-prev-shortcut" class="ghost-btn" type="button"></button>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

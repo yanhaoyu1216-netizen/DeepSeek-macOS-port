@@ -1,0 +1,8 @@
+task: 鲸鱼娘桌宠v1状态测试失败修复
+goal: 修复desktop-pet/core当前cargo test的两个失败。当前证据：57项中55通过；v1_fetch_is_loopback_only_without_credentials期望Ok(Working pid=0 task_hint=任务A)而实际Err(Invalid)；v1_success_skips_old_endpoint表明v1成功后仍访问旧端点。先定位共同根因并修复生产代码；若测试fixture与已确定v1契约不一致可最小修改测试，但不得放宽安全校验。保持固定loopback、无凭据或Referer、v1优先且仅在v1失败时回退旧端点、pid=0哨兵且poller不查询该PID。完成代码、安全和回归自审。
+acceptance_commands: cargo fmt --check && cargo test
+model: deepseek-v4-flash
+reasoning_effort: max
+project_access: write
+constraints: 仅修改src/status_source.rs、src/poller.rs、src/lib.rs及必要测试；不得修改依赖、桌宠UI、Tauri、配置或安装目录；不访问Keychain或真实网络服务；不读取或修改Codex/GPT配置；不执行Windows脚本；不得输出敏感字段。
+deliverables: 两项失败的共同根因说明；最小修复；cargo fmt --check通过；cargo test 57/57通过；DeepSeek自审结论。

@@ -1,0 +1,8 @@
+task: 鲸鱼娘统一监管阶段B3-4174账户核算API接线
+goal: 只修改monitor_server.py，把AccountingCoordinator安全接入现有4174服务源码。新增惰性_get_accounting_coordinator，生产使用同一UnifiedStore、data-dir内accounts.json/pricing.json、MacOSKeychainReader和DeepSeek provider，测试全部可注入。v1任务start/end写入UnifiedStore成功后分别调用coordinator.on_task_start/on_task_end；请求事件保持幂等；旧/api/events映射时固定account_id=codex-deepseek并进入同一协调生命周期，同时保持旧MonitorStore/API结果不变（允许迁移期旧/新余额各取一次，日志不得含余额/Key）。新增GET /api/v1/accounts（只返回非敏感账户视图和低余额告警）、POST /api/v1/accounts/{account_id}/refresh、GET /api/v1/status聚合active_tasks/latest_active/other_active_count/low_balance_alerts；GET /api/v1/tasks支持source_id/account_id/status query过滤；后台循环调用idle_tick，调度器保证空闲10分钟才刷新且账户失败隔离。为v1事件POST生成data-dir/ingress-token（0600、secrets模块、原子创建/复用），要求X-Whale-Monitor-Token恒定时间比较；旧/api/events迁移期仍只限loopback不要求token。强化Host/Origin只允许127.0.0.1或localhost及当前端口，保持现有页面可用。不得改UI、桌宠、Worker/Hermes脚本或安装目录。
+acceptance_commands: PYTHONDONTWRITEBYTECODE=1 python3 monitor_server.py --self-check && PYTHONDONTWRITEBYTECODE=1 python3 accounting_service.py --self-check && PYTHONDONTWRITEBYTECODE=1 python3 unified_store.py --self-check && PYTHONDONTWRITEBYTECODE=1 python3 accounting.py --self-check
+model: deepseek-v4-flash
+reasoning_effort: max
+project_access: write
+constraints: 项目目录限定为monitor-source；只允许修改monitor_server.py；Python3.9、零第三方依赖；不得在测试中访问真实Keychain/网络/用户Application Support，使用临时data-dir和假coordinator/provider；不得打印、返回或持久化token/API Key/Authorization/原始余额响应/prompt/response；token响应只能是认证成功/失败，不得GET返回token；旧13项和已新增5项测试必须继续通过，并新增账户API、v1边界协调、旧事件codex账户协调、10分钟idle、低余额、token权限/复用/拒绝、Host/Origin、过滤状态测试；最多自修两轮。
+deliverables: 4174阶段B API与协调接线；安全ingress token；旧接口兼容；新增自检及四套完整结果。最终说明修改文件、API和测试数。

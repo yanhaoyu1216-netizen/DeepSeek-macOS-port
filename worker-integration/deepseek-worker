@@ -1,0 +1,222 @@
+#!/bin/sh
+set -eu
+
+name=$(basename "$0")
+[ "${CODEX_DEEPSEEK_WORKER:-}" != "1" ] || { echo "$name: recursive invocation refused" >&2; exit 100; }
+[ $# -eq 2 ] || { echo "Usage: $name <task-package.yaml> <project-dir>" >&2; exit 1; }
+task_file=$1 project_dir=$2
+[ -f "$task_file" ] && [ -d "$project_dir" ] || { echo "$name: task file or project directory is missing" >&2; exit 2; }
+project_dir=$(CDPATH= cd -- "$project_dir" && pwd -P)
+[ "$project_dir" != "/" ] || { echo "$name: project directory may not be /" >&2; exit 2; }
+
+field() { awk -F': *' -v key="$1" '$1 == key { sub(/^[^:]*: */, ""); print; exit }' "$task_file"; }
+is_within_project() {
+  case "$1" in
+    "$2"|"$2"/*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+task_name=$(field task) goal=$(field goal) acceptance=$(field acceptance_commands)
+model=$(field model || true)
+model=${model:-deepseek-v4-flash}
+case "$model" in deepseek-v4-flash) ;; *) echo "$name: unsupported Worker model: $model" >&2; exit 3;; esac
+reasoning=$(field reasoning_effort || true)
+reasoning=${reasoning:-max}
+case "$reasoning" in high|max) ;; *) echo "$name: unsupported reasoning effort: $reasoning" >&2; exit 3;; esac
+project_access=$(field project_access || true)
+project_access=${project_access:-write}
+[ -n "$task_name" ] && [ -n "$goal" ] && [ -n "$acceptance" ] || { echo "$name: incomplete task package" >&2; exit 3; }
+
+scope=project
+warn() { echo "$name: warning: $*" >&2; }
+
+# --- DeepSeek Worker 生命周期/Token 上报（尽力而为，绝不影响 Worker 结果） ---
+monitor_python=python3
+monitor_helper_dir=$(CDPATH= cd -- "$(dirname "$0")" && pwd -P)
+monitor_helper="$monitor_helper_dir/codex_worker_monitor.py"
+monitor_data_dir=${DEEPSEEK_WORKER_MONITOR_DIR:-"$HOME/Library/Application Support/DeepSeekWorkerMonitor"}
+monitor_port=${DEEPSEEK_WORKER_MONITOR_PORT:-4174}
+monitor_enabled=false
+run_id= request_id=
+monitor_task_started=false monitor_request_started=false
+monitor_request_ended=false monitor_task_ended=false
+if [ -f "$monitor_helper" ] && command -v "$monitor_python" >/dev/null 2>&1 \
+   && run_id=$("$monitor_python" "$monitor_helper" --generate-run-id 2>/dev/null) \
+   && request_id=$("$monitor_python" "$monitor_helper" --generate-request-id 2>/dev/null) \
+   && [ -n "$run_id" ] && [ -n "$request_id" ]; then
+  monitor_enabled=true
+  export DEEPSEEK_WORKER_MONITOR_DIR="$monitor_data_dir"
+  export DEEPSEEK_WORKER_MONITOR_PORT="$monitor_port"
+fi
+monitor_cmd() {
+  [ "$monitor_enabled" = true ] || return 0
+  "$monitor_python" "$monitor_helper" "$@" >/dev/null 2>&1 || true
+}
+monitor_finish() {
+  # $1=request status(ended|failed) $2=task exit_status $3=task exit_code
+  [ "$monitor_enabled" = true ] || return 0
+  [ "$monitor_task_ended" = true ] && return 0
+  if [ "$monitor_task_started" != true ]; then
+    monitor_cmd task-start --run-id "$run_id" --display-task="$task_name" \
+      --model "$model" --reasoning "$reasoning" --pid "$$"
+    monitor_task_started=true
+  fi
+  if [ "$monitor_request_started" != true ]; then
+    monitor_cmd request-start --run-id "$run_id" --request-id "$request_id" --model "$model"
+    monitor_request_started=true
+  fi
+  if [ "$monitor_request_ended" != true ]; then
+    monitor_cmd request-end --run-id "$run_id" --request-id "$request_id" \
+      --event-file "$event_file" --status "$1"
+    monitor_request_ended=true
+  fi
+  monitor_cmd task-end --run-id "$run_id" --exit-status "$2" --exit-code "$3"
+  monitor_task_ended=true
+}
+
+snapshot_dir=
+is_git=false
+make_snapshot() {
+  snap_root=${DEEPSEEK_WORKER_SNAPSHOT_DIR:-"$HOME/.codex/deepseek-worker/snapshots"}
+  case "$snap_root" in
+    /*) ;;
+    *) snap_root="$PWD/$snap_root" ;;
+  esac
+  snap_parent=$(dirname "$snap_root")
+  snap_leaf=$(basename "$snap_root")
+  if [ -d "$snap_parent" ]; then
+    snap_root="$(CDPATH= cd -- "$snap_parent" && pwd -P)/$snap_leaf"
+  fi
+  if is_within_project "$snap_root" "$project_dir"; then
+    snap_root=${TMPDIR:-/tmp}/codex-deepseek-worker-snapshots
+    warn "requested snapshot location is inside the project; using $snap_root instead"
+  fi
+  if ! mkdir -p "$snap_root" 2>/dev/null; then
+    warn "could not create snapshot root: $snap_root"
+    return 0
+  fi
+  if ! snapshot_dir=$(mktemp -d "$snap_root/deepseek-worker.XXXXXX" 2>/dev/null); then
+    snapshot_dir=
+    warn "could not create snapshot directory under $snap_root"
+    return 0
+  fi
+
+  timestamp=$(date '+%Y-%m-%d %H:%M:%S %z' 2>/dev/null || date '+%Y-%m-%d %H:%M:%S' 2>/dev/null || true)
+  if ! {
+    echo "created_at: $timestamp"
+    echo "task: $task_name"
+    echo "project_dir: $project_dir"
+    echo "model: $model"
+    echo "reasoning_effort: $reasoning"
+    echo "project_access: $project_access"
+    echo "scope: $scope"
+    echo "acceptance_commands: $acceptance"
+    echo "snapshot_dir: $snapshot_dir"
+    echo "exclusions: .git node_modules .venv venv dist build .next __pycache__ .cache .pytest_cache .mypy_cache .ruff_cache .turbo coverage"
+  } > "$snapshot_dir/manifest.txt" 2>/dev/null; then
+    warn "could not write manifest.txt"
+  fi
+
+  if git -C "$project_dir" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    is_git=true
+    if ! git -C "$project_dir" status --porcelain > "$snapshot_dir/git-status.txt" 2>/dev/null; then
+      warn "could not capture git status"
+    fi
+    if git -C "$project_dir" rev-parse --verify HEAD >/dev/null 2>&1; then
+      if ! { git -C "$project_dir" diff --binary > "$snapshot_dir/git.patch" 2>/dev/null \
+             && git -C "$project_dir" diff --cached --binary >> "$snapshot_dir/git.patch" 2>/dev/null; }; then
+        warn "could not capture git patch"
+      fi
+    else
+      : > "$snapshot_dir/git.patch"
+    fi
+  fi
+
+  if ! tar -C "$project_dir" -czf "$snapshot_dir/project.tar.gz" \
+       --exclude='.git' \
+       --exclude='node_modules' \
+       --exclude='.venv' \
+       --exclude='venv' \
+       --exclude='dist' \
+       --exclude='build' \
+       --exclude='.next' \
+       --exclude='__pycache__' \
+       --exclude='.cache' \
+       --exclude='.pytest_cache' \
+       --exclude='.mypy_cache' \
+       --exclude='.ruff_cache' \
+       --exclude='.turbo' \
+       --exclude='coverage' \
+       . 2>/dev/null; then
+    warn "could not create project snapshot archive"
+  fi
+}
+
+make_snapshot
+snapshot_label=${snapshot_dir:-"<snapshot unavailable>"}
+
+printf '准备委派给 DeepSeek：%s\n模型：%s\n推理强度：%s\n项目访问：%s\n快照位置：%s\n验收命令：%s\n' \
+  "$task_name" "$model" "$reasoning" "$project_access" "$snapshot_label" "$acceptance"
+
+codex_bin=${CODEX_BIN:-codex}
+command -v "$codex_bin" >/dev/null 2>&1 || { echo "$name: codex CLI not found" >&2; exit 5; }
+final_file=$(mktemp) event_file=$(mktemp)
+cleanup() { rm -f "$final_file" "$event_file"; }
+monitor_end_on_signal() {
+  sig=$1
+  trap - INT TERM
+  monitor_finish failed interrupted $((128 + sig))
+  exit $((128 + sig))
+}
+trap 'monitor_end_on_signal 2' INT
+trap 'monitor_end_on_signal 15' TERM
+trap cleanup EXIT
+
+log_run() {
+  result=$1
+  log_dir=${DEEPSEEK_WORKER_LOG_DIR:-"$HOME/.codex/deepseek-worker/logs"}
+  if ! mkdir -p "$log_dir" 2>/dev/null; then
+    warn "could not create log directory: $log_dir"
+  fi
+  printf '{"task":"%s","status":"%s","scope":"%s","snapshot":"%s"}\n' \
+    "$(printf %s "$task_name" | tr '"' "'")" "$result" "$scope" "$snapshot_label" \
+    >> "$log_dir/runs.jsonl" 2>/dev/null || warn "could not append to $log_dir/runs.jsonl"
+}
+
+export CODEX_DEEPSEEK_WORKER=1
+monitor_cmd task-start --run-id "$run_id" --display-task="$task_name" \
+  --model "$model" --reasoning "$reasoning" --pid "$$"
+monitor_task_started=true
+monitor_cmd request-start --run-id "$run_id" --request-id "$request_id" --model "$model"
+monitor_request_started=true
+if ! {
+  cat <<'INSTRUCTION'
+You are the DeepSeek implementation worker. You are running with project-level write access: project_access=write, scope=project. You may autonomously read, write, create, edit, and run commands inside the given project directory, including running the stated acceptance command to verify your work. Self-repair at most two times when acceptance fails.
+
+Your execution boundary is the project directory only. You must not access anything outside it. You must not publish, push, or send data anywhere. You must not run destructive Git operations such as git reset, git clean, git checkout, or git restore, and you must not delete content the user has not authorized. If an action would cross these lines, stop immediately and end with `status: need_context`.
+
+When acceptance passes, end your final output with `status: passed`; when it still fails after two self-repairs, end with `status: failed`; when required context is missing, end with `status: need_context`.
+INSTRUCTION
+  cat "$task_file"
+} | "$codex_bin" exec --profile deepseek --model "$model" --config "model_reasoning_effort=\"$reasoning\"" --config 'mcp_servers.node_repl.enabled=false' --cd "$project_dir" --sandbox workspace-write --skip-git-repo-check --ephemeral --json --output-last-message "$final_file" - >"$event_file" 2>&1; then
+  monitor_finish failed exec_error 6
+  log_run exec_error
+  echo "$name: Codex execution failed" >&2; sed -n '1,80p' "$event_file" >&2; exit 6
+fi
+
+status=$(awk '/^status: (passed|failed|need_context)$/{print $2; exit}' "$final_file")
+if [ -z "$status" ]; then
+  monitor_finish failed protocol_error 7
+  log_run protocol_error
+  echo "$name: missing final status" >&2; sed -n '1,120p' "$final_file" >&2; exit 7
+fi
+
+req_status=ended
+[ "$status" = passed ] || req_status=failed
+exit_code=0
+[ "$status" = passed ] || exit_code=1
+monitor_finish "$req_status" "$status" "$exit_code"
+log_run "$status"
+printf 'DeepSeek 结果：status=%s scope=%s\n快照位置：%s\n' "$status" "$scope" "$snapshot_label"
+[ "$status" = passed ]

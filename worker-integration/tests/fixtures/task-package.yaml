@@ -1,0 +1,6 @@
+task: Demo worker integration test task
+goal: placeholder goal never reported to monitor
+acceptance_commands: "true"
+model: deepseek-v4-flash
+reasoning_effort: max
+project_access: write

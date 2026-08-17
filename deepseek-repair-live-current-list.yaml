@@ -1,0 +1,8 @@
+task: 修复Monitor当前任务列表遗漏实时DeepSeek Worker
+goal: 修复新版Monitor“当前任务”列表在DeepSeek Worker实际运行时仍显示没有任务的问题。正式端口实测同一时刻/api/v1/status返回active_tasks=1且latest_active.source_id=codex-worker、pid=88832，但/api/v1/tasks?status=running返回0条；页面当前任务因此为空。让实时进程检测得到的Codex Worker可靠出现在当前任务区域，同时不伪造已结束历史、不写入假的持久任务、不与数据库中已有同一Codex活动任务重复计数。可在后端只读响应层或前端合并层选择最小且契约一致的实现。
+acceptance_commands: PYTHONDONTWRITEBYTECODE=1 python3 monitor_server.py --self-check && node --check app.js
+model: deepseek-v4-flash
+reasoning_effort: max
+project_access: write
+constraints: 仅修改monitor_server.py、app.js及必要同文件自检；不得修改数据库schema、核算、Keychain、账户、Hermes插件或协议写入端。source/account/status筛选语义必须正确；实时合成项只在进程存活时存在，source_id=codex-worker、account_id=codex-deepseek、status=running、PID合法，display_task使用不泄密的固定提示；不得输出命令全文、prompt、路径、API Key或余额；现有持久任务优先并去重；保留旧接口兼容、v1状态修复和安全保护；不得访问Keychain/外网或修改Codex/GPT/Hermes模型配置；不得执行Windows脚本。新增回归测试覆盖实时列表、筛选、消失及去重，并自行代码/安全/UI数据流审查。
+deliverables: 根因说明；最小修复；回归测试；全部验收通过；DeepSeek自审结论。

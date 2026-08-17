@@ -1,0 +1,4 @@
+interface:
+  display_name: "DeepSeek Worker"
+  short_description: "Delegate long coding tasks to DeepSeek"
+  default_prompt: "Use $deepseek-worker to implement this well-scoped coding task."

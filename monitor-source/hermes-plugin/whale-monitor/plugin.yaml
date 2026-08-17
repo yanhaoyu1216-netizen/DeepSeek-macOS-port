@@ -1,0 +1,47 @@
+name: whale-monitor
+display_name: 鲸鱼娘 Hermes 监控插件
+version: 0.1.0
+description: >
+  把 Hermes 会话/回合/API 请求生命周期以白名单事件上报到本机
+  鲸鱼娘统一监管（127.0.0.1:4174 /api/v1）。不读取、不保存、不发送
+  user_message/history/request/response/error 正文，不修改任何模型配置。
+entrypoint: __init__.py
+register: register
+source_id: hermes
+default_account_id: hermes-deepseek
+hooks:
+  - on_session_start
+  - pre_llm_call
+  - pre_api_request
+  - post_api_request
+  - api_request_error
+  - post_llm_call
+  - on_session_end
+  - finalize
+  - reset
+config:
+  data_dir:
+    type: string
+    required: false
+    description: 监控数据目录（存放 ingress-token 与 hermes-pending 离线队列）。
+  account_id:
+    type: string
+    required: false
+    default: hermes-deepseek
+  display_model_whitelist:
+    type: array
+    required: false
+    description: display_task 允许出现的模型名单，默认仅 DeepSeek 已知模型。
+  display_platform_whitelist:
+    type: array
+    required: false
+    default: [deepseek, hermes]
+  enabled:
+    type: boolean
+    required: false
+    default: true
+security:
+  loopback_only: true
+  timeout_seconds_max: 0.5
+  fail_open: true
+  sensitive_fields_never_read: [user_message, messages, history, prompt, response, request, assistant_message, error]

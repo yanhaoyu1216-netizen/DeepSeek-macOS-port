@@ -1,0 +1,8 @@
+task: 鲸鱼娘统一监管阶段B3-启动空闲刷新负担修补
+goal: 只修改monitor_server.py，修复真实HTTP冒烟发现的问题：服务启动时后台循环不得因为账户从无快照而立即调用idle_tick触发真实Keychain/余额网络；必须从服务/后台线程启动时开始等待完整600秒后才允许第一次空闲刷新检查，之后定期检查仍由BalanceScheduler保证每账户至少10分钟间隔。任务start/end边界刷新逻辑保持不变。将时间判断提取为可注入monotonic/纯函数或等价可测试结构，新增回归测试证明0秒、599秒不调用，600秒调用一次，随后短周期不重复；账户失败仍隔离。不得用sleep 600做测试。
+acceptance_commands: PYTHONDONTWRITEBYTECODE=1 python3 monitor_server.py --self-check && PYTHONDONTWRITEBYTECODE=1 python3 accounting_service.py --self-check && PYTHONDONTWRITEBYTECODE=1 python3 unified_store.py --self-check && PYTHONDONTWRITEBYTECODE=1 python3 accounting.py --self-check
+model: deepseek-v4-flash
+reasoning_effort: max
+project_access: write
+constraints: 只允许修改monitor_server.py；Python3.9、零第三方依赖；测试不得访问真实Keychain/网络/用户目录；不得改变任务边界刷新、token/API或旧接口；不得输出/保存secret；最多自修两轮。
+deliverables: 启动10分钟宽限与定期idle检查；无真实网络的回归测试；四套测试全通过。

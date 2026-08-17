@@ -1,0 +1,8 @@
+task: 鲸鱼娘统一监管阶段B1-本地账户余额与费用引擎
+goal: 在monitor-source目录新增独立accounting.py及其自检，为统一监管提供本地多账户、余额和费用计算能力。本任务只做可导入模块，不接HTTP/UI。实现：非敏感accounts.json注册表（严格白名单，默认兼容account_id=codex-deepseek、service=codex-deepseek-api、account=deepseek；支持以后登记Hermes及任意新来源账户）；每账户只保存Keychain service/account引用，绝不保存Key；通过可注入的KeychainReader按service/account读取且绝不记录或返回secret；Provider Adapter接口与DeepSeek官方余额适配器，余额响应只保留余额、币种、可用性、时间和错误类别；任务开始/结束快照决策及空闲10分钟刷新决策；纯本地CostEngine严格按upstream_exact优先、其次本地pricing.json和token的token_local_estimate、再其次balance_delta_estimate、否则unavailable；同账户重叠任务只把余额差当组总变化，优先按已知请求用量/费用权重分配，否则按运行时长并标记uncertain；充值、外部并发、币种变化不得标为准确；低余额阈值按账户/币种独立判断；失败返回最后成功快照并标stale。所有金额计算用Decimal或等价的确定性十进制逻辑，计算完全在本机。
+acceptance_commands: PYTHONDONTWRITEBYTECODE=1 python3 accounting.py --self-check
+model: deepseek-v4-flash
+reasoning_effort: max
+project_access: write
+constraints: 项目目录限定为monitor-source；只允许新增accounting.py，除非导入接口存在明确阻塞才可最小修改unified_store.py且必须说明；Python3.9兼容、零第三方依赖；真实Keychain与真实网络必须通过依赖注入隔离，自检不得访问它们；不得创建或修改用户Keychain；不得保存或打印secret、Authorization、原始余额响应、prompt或response；账户配置不得允许任意余额URL，provider端点必须由代码适配器固定；accounts.json和pricing.json的读写/解析必须可用临时目录测试，生产文件权限目标0600；未知字段拒绝或忽略时必须有一致规则；最多自修两轮。
+deliverables: accounting.py公开AccountRegistry、KeychainReader、BalanceProvider/DeepSeekBalanceProvider、BalanceScheduler、CostEngine和低余额/陈旧快照能力；自检覆盖账户配置、权限目标、无密钥落盘/日志、过滤余额、开始结束与10分钟调度、四级费用优先级、并发分摊与不确定标记、充值/币种异常、stale回退和阈值告警。最终说明接口和测试结果。

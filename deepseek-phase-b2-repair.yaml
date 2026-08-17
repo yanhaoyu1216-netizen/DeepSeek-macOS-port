@@ -1,0 +1,8 @@
+task: 鲸鱼娘统一监管阶段B2-重启回退与组标识修补
+goal: 只修改accounting_service.py并补自检，修正两个独立审查缺口。第一，refresh_account在余额失败或Provider/Keychain异常时，必须查询UnifiedStore.latest_ok_balance并返回stale=true及上次成功的白名单余额，即使AccountingCoordinator刚重启、内存ledger为空；仍要持久化本次失败的分类记录，不能返回原始错误/secret。accounts_view继续基于SQLite判定stale。第二，任务开始/结束余额快照必须填task_group_id：按同账户时间区间连通组选择稳定组ID（优先组内最早started_at再task_id），同组所有边界快照一致；manual/idle可为空。refresh_account和_record_balance_result增加可选task_group_id，并保持snapshot_id幂等且不同组不会碰撞。新增跨协调器重建后的失败stale回退测试，以及同账户重叠/跨账户task_group_id测试。
+acceptance_commands: PYTHONDONTWRITEBYTECODE=1 python3 accounting_service.py --self-check && PYTHONDONTWRITEBYTECODE=1 python3 unified_store.py --self-check && PYTHONDONTWRITEBYTECODE=1 python3 accounting.py --self-check && PYTHONDONTWRITEBYTECODE=1 python3 monitor_server.py --self-check
+model: deepseek-v4-flash
+reasoning_effort: max
+project_access: write
+constraints: 只允许修改accounting_service.py；不得修改其他文件；Python3.9、零第三方依赖；自检不得访问真实Keychain/网络/用户目录；不得输出或落盘secret、原始余额响应、prompt/response；最多自修两轮。
+deliverables: 跨重启SQLite stale回退；稳定task_group_id快照；新增回归测试；四套自检完整通过。

@@ -1,0 +1,8 @@
+task: 鲸鱼娘统一监管阶段A1-SQLite存储引擎
+goal: 只实现独立的 monitor-source/unified_store.py 及其自检，严格依据 docs/鲸鱼娘统一监管-技术架构.md：标准库sqlite3/WAL/foreign_keys/busy_timeout，sources/accounts/tasks/requests/balance_snapshots/cost_results/schema_migrations，幂等事件，state.json只读导入且不删除原文件，90天和300MB双阈值清理，白名单清洗且绝不保存prompt/response/key；本任务不改monitor_server.py、UI、Worker、Hermes、Keychain或已安装文件。
+acceptance_commands: python3 monitor-source/unified_store.py --self-check
+model: deepseek-v4-flash
+reasoning_effort: max
+project_access: write
+constraints: 只能创建monitor-source/unified_store.py和必要的同目录测试夹具；不得读取项目外文件或密钥；Python3.9兼容；零第三方依赖；数据库大小测试必须用稀疏/小型夹具避免制造大文件；最多自修两轮。
+deliverables: 独立可导入UnifiedStore API与自检，覆盖schema、task/request生命周期、event幂等、旧state导入幂等、隐私清洗、90天清理、300MB策略模拟、运行任务保护。

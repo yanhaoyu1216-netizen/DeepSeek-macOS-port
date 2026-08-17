@@ -1,0 +1,8 @@
+task: 修复鲸鱼娘桌宠状态栏被图片遮挡
+goal: 修复desktop-pet桌宠窗口中底部状态胶囊/文字被鲸鱼娘前景图片、桌子和显示器遮挡的问题。用户实测截图显示黑色半透明状态栏位于图片底部后方，左侧“状…”和右侧“Worker 正…”被桌宠与桌子大面积覆盖。状态栏必须在视觉层级上完整可读，或放在图片下方有明确保留空间；保持桌宠透明窗口、拖动/点击行为、工作/休息/断线状态和现有尺寸风格。兼容较长中文任务提示、“另有N个”“余额低”、不同缩放及窄窗口，不得横向溢出或被裁切。
+acceptance_commands: npm test && npm run build
+model: deepseek-v4-flash
+reasoning_effort: max
+project_access: write
+constraints: 仅修改desktop-pet前端src内与布局/样式/必要测试相关文件；除非测试需要不得修改Tauri/Rust核心、依赖、配置、图片资源或窗口权限；不得改变模型/API/Monitor协议；不得读取Keychain、Hermes/Codex配置或API Key；不得访问外部网络；不得执行Windows脚本。优先最小CSS/结构修复，确保状态胶囊z-index、定位、底部安全区、文本省略和pointer-events行为合理。新增或调整测试覆盖状态文本容器结构/类名与长文本可访问性；自行做视觉逻辑、回归与可访问性审查。
+deliverables: 根因说明；最小UI修复；必要测试；npm test与npm run build通过；DeepSeek自审结论。

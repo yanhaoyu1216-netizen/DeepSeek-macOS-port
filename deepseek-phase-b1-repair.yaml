@@ -1,0 +1,8 @@
+task: 鲸鱼娘统一监管阶段B1-独立审查修补
+goal: 只修正accounting.py的三个独立审查问题并补回归测试。第一，新增生产可用且可注入测试的MacOSKeychainReader（或同义明确类名）：固定调用/usr/bin/security find-generic-password -s <service> -a <account> -w，参数不经shell，捕获stdout但绝不打印/记录/返回字符串，只封装为KeychainCredential；空值、非零退出和异常只抛不含secret的分类错误，自检用假的command_runner且绝不访问真实Keychain。第二，token本地估价不得重复计算cached_input_tokens：将cached视为input_tokens的子集，普通输入按max(input-cached,0)，缓存输入按cached价格；cached>input属于无效/不可估价，不能制造负数或准确费用。第三，只有任务级upstream_cost明确给出，或任务内每一个请求都给出upstream_cost且币种一致/可安全确定时，才允许upstream_exact；部分请求有费用、部分缺失必须继续尝试token估价/余额差，绝不能把部分和标成准确。保持所有旧测试通过并为三项新增回归测试。
+acceptance_commands: PYTHONDONTWRITEBYTECODE=1 python3 accounting.py --self-check
+model: deepseek-v4-flash
+reasoning_effort: max
+project_access: write
+constraints: 只允许修改accounting.py；Python3.9、零第三方依赖；不得调用真实Keychain/网络；不得输出或落盘secret；不得改变固定余额端点或账户配置白名单；最多自修两轮。
+deliverables: 安全的macOS Keychain读取类；缓存token不重复计价；部分上游费用不再冒充准确；新增回归测试及完整自检结果。

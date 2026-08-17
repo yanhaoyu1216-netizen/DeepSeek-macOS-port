@@ -1,0 +1,8 @@
+task: 修复统一v1状态遗漏本机DeepSeek Worker
+goal: 修复monitor_server.py的/api/v1/status实时投影。正式端口实测同一时刻/api/worker-status返回active=true、pid=83961，而/api/v1/status返回active_tasks=0、latest_active=null。让v1状态合并当前本机DeepSeek Worker进程检测结果，使新版Monitor UI和桌宠在Worker运行时可靠显示工作中；同时保持统一数据库中的Codex/Hermes任务与历史、余额、核算逻辑不变。
+acceptance_commands: PYTHONDONTWRITEBYTECODE=1 python3 monitor_server.py --self-check && PYTHONDONTWRITEBYTECODE=1 python3 unified_store.py --self-check && node --check app.js
+model: deepseek-v4-flash
+reasoning_effort: max
+project_access: write
+constraints: 仅修改monitor_server.py以及必要的同文件自检；除非确有契约错误不得修改其他文件。实时进程只能由现有固定DeepSeek命令检测逻辑提供；不得伪造Hermes；若数据库中已有同一Codex Worker活动任务必须去重，active_tasks和other_active_count语义一致；latest_active只输出既有白名单字段，可带合法正PID；不得泄露命令全文、prompt、API Key、Keychain字段或余额明细；保持旧接口兼容、Host/Origin保护和10分钟启动空闲门；不得访问Keychain或外部网络；不得修改Codex/GPT/Hermes模型配置；不得执行Windows脚本。必须新增回归测试覆盖“旧接口active而统一库无活动任务时v1仍active”及去重场景，并自行做代码/安全审查。
+deliverables: 根因说明；最小修复；新增回归测试；全部验收通过；DeepSeek自审结果。

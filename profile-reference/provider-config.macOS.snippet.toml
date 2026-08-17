@@ -1,0 +1,12 @@
+[model_providers.deepseek]
+name = "DeepSeek"
+base_url = "https://api.deepseek.com/"
+wire_api = "responses"
+supports_websockets = false
+stream_idle_timeout_ms = 600000
+
+[model_providers.deepseek.auth]
+command = "/usr/bin/security"
+args = ["find-generic-password", "-a", "deepseek", "-s", "codex-deepseek-api", "-w"]
+refresh_interval_ms = 0
+timeout_ms = 5000

@@ -1,0 +1,8 @@
+task: 实现Codex与Hermes共享DeepSeek余额池
+goal: 在鲸鱼娘统一监管中支持多个任务来源账户共享同一个上游DeepSeek账户余额池。当前Codex任务使用account_id=codex-deepseek，Hermes任务使用account_id=hermes-deepseek，但两把执行Key属于同一个DeepSeek登录账户；用户已另建一把专用余额查询Key，生产Keychain标签将由外层安装配置为service=whale-monitor-balance、account=deepseek-main。设计并实现balance_pool_id=deepseek-main：保留两个任务account_id用于来源/历史筛选，但任务边界余额快照、10分钟刷新、余额差与并发费用分配必须以共享pool为单位，不能重复查询、重复显示余额或重复计费；Codex与Hermes重叠任务必须在同一pool内按既有规则分配，同一pool外仍严格隔离。API与UI应把共享池显示为一张“DeepSeek 共享余额”卡，并说明包含Codex/Hermes；任务列表仍显示各自source/account。
+acceptance_commands: PYTHONDONTWRITEBYTECODE=1 python3 accounting.py --self-check && PYTHONDONTWRITEBYTECODE=1 python3 accounting_service.py --self-check && PYTHONDONTWRITEBYTECODE=1 python3 unified_store.py --self-check && PYTHONDONTWRITEBYTECODE=1 python3 monitor_server.py --self-check && node --check app.js
+model: deepseek-v4-flash
+reasoning_effort: max
+project_access: write
+constraints: 仅修改monitor-source内accounting.py、accounting_service.py、unified_store.py、monitor_server.py、app.js及必要文档/测试；允许向accounts.json严格白名单增加可选balance_pool_id并做向后兼容迁移，但不得硬编码或读取真实Keychain内容。无balance_pool_id的旧配置行为保持不变；不同pool仍隔离。共享pool内所有成员必须声明同一provider、currency、keychain_service、keychain_account，否则启动时明确拒绝，不能静默选一个。数据库迁移必须增量、幂等、保留旧历史和运行任务；不得删除用户数据。余额响应与日志不得泄露Keychain标签之外的秘密；UI不得重复余额卡。保持90天/300MB、四级费用优先级、Host/Origin/token保护、旧API兼容和启动10分钟空闲门。不得访问真实Keychain/外网，不得修改Codex/GPT/Hermes模型或执行Key配置，不得执行Windows脚本。DeepSeek完成根因/架构/代码/安全/隐私/迁移自审并自修，至少测试：共享pool单次刷新、跨来源并发分配、不重复成本、不同pool隔离、旧配置兼容、重启恢复、API单卡、UI单卡、非法pool成员拒绝、无秘密落盘。
+deliverables: balance_pool_id向后兼容实现；共享调度/快照/成本分配；单卡API/UI；迁移与测试；DeepSeek自审报告。

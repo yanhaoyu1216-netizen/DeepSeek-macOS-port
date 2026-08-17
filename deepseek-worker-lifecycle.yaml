@@ -1,0 +1,8 @@
+task: 为macOS DeepSeek Worker增加统一监管生命周期与Token上报
+goal: 在worker-integration内修改deepseek-worker副本并新增最小Python helper，使实际Codex调用DeepSeek时向本机127.0.0.1:4174/api/v1上报可持久化的task start、request start/end、task end事件，从而生成当前任务、任务历史、Token用量和共享余额池费用核算。保持Worker固定deepseek-v4-flash/max的原执行行为、参数、退出码、快照和验收不变。只上报严格白名单：随机稳定run/task/request id、source_id=codex-worker、account_id=codex-deepseek、经过清洗截断的YAML task标题、固定model/reasoning、时间、PID、退出状态/码，以及Codex JSON最终usage中的input/output/cached数字。不得上报或持久化goal/constraints/deliverables、prompt、system/user消息、命令全文、agent回复、文件内容、API Key或错误正文。
+acceptance_commands: sh -n deepseek-worker && PYTHONDONTWRITEBYTECODE=1 python3 clients/whale_monitor_client.py --self-check && PYTHONDONTWRITEBYTECODE=1 python3 codex_worker_monitor.py --self-check
+model: deepseek-v4-flash
+reasoning_effort: max
+project_access: write
+constraints: 仅修改worker-integration/deepseek-worker和clients/whale_monitor_client.py，并可新增codex_worker_monitor.py及测试fixture/README；不得修改真实~/.codex/bin、任何Codex/GPT配置、模型、API Key、Keychain、Monitor后端、Hermes或项目其他目录。helper默认数据目录必须是~/Library/Application Support/DeepSeekWorkerMonitor并复用0600 ingress-token；HTTP超时<=0.5秒、fail-open，Monitor宕机不得阻塞或改变Worker结果；复用客户端0600/5MB离线队列和幂等event_id。必须可靠处理成功、Codex失败、验收失败、SIGINT/SIGTERM、部分/非法/缺失usage，保证尽力发送唯一结束事件并原样返回既有退出码。仅从已存在的Codex --json事件临时文件提取已知turn.completed usage数字，禁止记录/打印/转发其他字段，临时文件生命周期保持或更严格。request事件顺序合法且可重放。自检用假HTTP/临时目录/假Codex命令，不能调用真实模型、Keychain或外网；覆盖完整成功链、失败/中断、离线、幂等、usage映射、隐私字段、退出码保持。不得执行Windows脚本。DeepSeek完成Shell/Python/安全/隐私/并发/信号自审并自修。
+deliverables: 兼容原行为的deepseek-worker；生命周期helper；完整自检；安装布局说明；DeepSeek自审报告。

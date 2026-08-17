@@ -1,0 +1,13 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "第二阶段最小权限：本地只读命令、事件监听、窗口原生拖动与固定 Monitor URL 打开；视觉状态菜单窗口（preview-menu）需要事件发送与自我隐藏权限。",
+  "windows": ["pet", "preview-menu"],
+  "permissions": [
+    "core:default",
+    "core:window:allow-hide",
+    "core:window:allow-start-dragging",
+    "opener:default",
+    "opener:allow-open-url"
+  ]
+}

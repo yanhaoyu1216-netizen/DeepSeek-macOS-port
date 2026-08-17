@@ -1,0 +1,12 @@
+[package]
+name = "deepseek-pet-core"
+version = "0.1.0"
+edition = "2021"
+description = "DeepSeek 桌面小助手核心：只读状态源、严格 schema、进程创建时间与轮询"
+license = "MIT OR Apache-2.0"
+
+[lib]
+name = "deepseek_pet_core"
+path = "src/lib.rs"
+
+[dependencies]

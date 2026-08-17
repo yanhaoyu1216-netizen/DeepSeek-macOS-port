@@ -1,0 +1,8 @@
+task: 鲸鱼娘统一监管阶段A-数据与兼容层
+goal: 按 docs/鲸鱼娘统一监管-产品设计.md 和 docs/鲸鱼娘统一监管-技术架构.md 实现阶段A：SQLite持久化、state.json幂等迁移、统一来源/任务/请求事件模型、旧/api/events兼容映射、90天与300MB清理、统一状态/任务API和完整自检；仅改项目内相关Monitor源码与测试，不修改Keychain内容、默认Codex配置、模型、Hermes目录、已安装App或运行目录。
+acceptance_commands: python3 monitor-source/monitor_server.py --self-check
+model: deepseek-v4-flash
+reasoning_effort: max
+project_access: write
+constraints: 保留127.0.0.1:4174以及全部既有API行为；不得读取或输出密钥；不得保存原始prompt/response；旧state.json迁移成功前不得删除或改名；优先标准库sqlite3；不得编辑Windows参考脚本。
+deliverables: monitor-source实现、自检覆盖迁移/幂等/多来源/任务请求关系/兼容API/90天和300MB清理，以及必要的项目内实施说明更新。

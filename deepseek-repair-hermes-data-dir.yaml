@@ -1,0 +1,8 @@
+task: 修复Hermes插件默认监管数据目录
+goal: 修复hermes-plugin/whale-monitor在macOS上的默认data_dir，使其与Monitor统一使用~/Library/Application Support/DeepSeekWorkerMonitor，而不是~/.hermes，从而共享同一个0600 ingress-token和离线队列入口。保留ctx显式配置、WHALE_MONITOR_DATA_DIR、HERMES_DATA_DIR的现有优先级覆盖逻辑；非macOS行为需合理且兼容。同步更新插件README，并增加自检覆盖默认路径与覆盖优先级。
+acceptance_commands: PYTHONDONTWRITEBYTECODE=1 python3 hermes-plugin/whale-monitor/__init__.py --self-check && PYTHONDONTWRITEBYTECODE=1 python3 clients/whale_monitor_client.py --self-check
+model: deepseek-v4-flash
+reasoning_effort: max
+project_access: write
+constraints: 仅修改hermes-plugin/whale-monitor/__init__.py、README.md及必要自检；不得修改Hermes core、Hermes模型配置、Codex/GPT配置、monitor后端或客户端协议；不得读取真实Hermes配置、Keychain、API Key或用户数据；不得访问外部网络；不得执行Windows脚本。默认目录必须使用os.path.expanduser且不硬编码用户名。自行做代码、安全、权限和回归审查。
+deliverables: 最小路径修复；README更新；默认路径和覆盖优先级测试；全部验收通过；DeepSeek自审结论。

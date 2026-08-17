@@ -1,0 +1,8 @@
+task: 鲸鱼娘正式端口持续工作态烟雾测试
+goal: 只读审查monitor_server.py、unified_store.py、accounting.py、accounting_service.py，逐文件列出至少五条安全或数据一致性不变量，再交叉检查四个文件之间的接口是否一致并给出简短结论。不得修改任何文件。
+acceptance_commands: test -f monitor_server.py && test -f unified_store.py && test -f accounting.py && test -f accounting_service.py
+model: deepseek-v4-flash
+reasoning_effort: max
+project_access: read
+constraints: 禁止修改文件；禁止读取Keychain、用户配置、运行数据或API Key；禁止访问外部网络；禁止执行Windows脚本；仅审查指定四个源文件。
+deliverables: 四个文件各至少五条不变量、接口一致性结论、完成结论。

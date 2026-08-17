@@ -1,0 +1,8 @@
+task: 修复Worker真实turn.completed事件信封识别
+goal: 修复worker-integration/codex_worker_monitor.py未识别真实Codex JSON事件信封的问题。外层安全捕获确认真实行的精确结构是顶层{"type":"turn.completed","usage":{"input_tokens":39416,"cached_input_tokens":39168,"cache_write_input_tokens":0,"output_tokens":273,"reasoning_output_tokens":193}}；当前测试误用了event_type与payload.usage，导致生产usage为0。extract_usage必须优先兼容真实顶层type+usage，同时保持对既有event_type/payload兼容；事件类型只接受turn.completed及已有明确兼容拼写，其他事件即使带usage也忽略。
+acceptance_commands: PYTHONDONTWRITEBYTECODE=1 python3 codex_worker_monitor.py --self-check && sh -n deepseek-worker
+model: deepseek-v4-flash
+reasoning_effort: max
+project_access: write
+constraints: 仅修改codex_worker_monitor.py及必要fixture/README；把真实回归测试改为精确顶层type+usage结构并断言39416/273/39168。不得修改真实~/.codex/bin、Worker执行、Monitor、模型/配置/API Key/Keychain；不得读取或输出非usage字段；不得访问外网/Keychain或执行Windows脚本。DeepSeek自行最小修复和隐私回归审查。
+deliverables: 真实事件信封兼容；精确回归测试；全部验收通过；DeepSeek自审结论。

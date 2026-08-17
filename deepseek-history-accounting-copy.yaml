@@ -1,0 +1,15 @@
+task: 修复任务历史核算说明与不可用原因文案
+goal: 让任务历史不再对旧记录笼统显示“未核算”，并把当前后端实际返回的不可核算 reason 映射为清晰中文；不得伪造费用或余额。
+acceptance_commands: node --check app.js && python3 monitor_server.py --self-check
+model: deepseek-v4-flash
+reasoning_effort: max
+project_access: write
+constraints: |
+  仅允许修改 monitor-source/app.js，确有必要时可增加同目录内纯前端自检，但不得改数据库、后端核算算法、账户配置、Keychain、API Key、默认 Codex/GPT 模型或任何 Windows 脚本。
+  保持现有统一任务页面结构和中文风格。
+  makeUnifiedCostLine 对 running/queued 仍显示“进行中，结束后核算”。
+  对已经结束但 task.cost 缺失的旧记录：若已有 token/request 用量，显示“旧记录缺少核算结果（已保留 Token 用量）”；若状态或数据表明缺少结束事件，显示“旧记录缺少结束事件，无法可靠核算”；其他情况显示“旧记录缺少余额快照与 Token，无法核算”。不得显示笼统“未核算”。
+  对 cost.method=unavailable，至少为后端当前可能返回的 missing_snapshot、snapshot_failure、stale_snapshot、account_mismatch、no_balance_entry、currency_mismatch、recharge_or_negative_delta、zero_balance_delta、no_cost_source 提供自然准确的中文解释。recharge_or_negative_delta 必须说明余额差异常或可能有充值/并发变化，不能暗示已经算出金额。
+  保留未知 reason 的安全回退显示，不泄露内部异常或秘密。
+  增加或更新自检，覆盖：旧记录有用量、旧记录缺结束事件、旧记录无快照无 Token、余额差异常四种展示。
+deliverables: 修改摘要、测试结果、变更文件列表；先自行审查，发现问题最多修复两轮。

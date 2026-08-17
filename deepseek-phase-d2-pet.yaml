@@ -1,0 +1,8 @@
+task: 鲸鱼娘统一监管并行阶段D2-桌宠统一状态适配
+goal: 仅在desktop-pet/core内让鲸鱼娘核心优先读取http://127.0.0.1:4174/api/v1/status，并保留/api/worker-status严格fallback。v1解析ok/active_tasks/latest_active/other_active_count/low_balance_alerts：active_tasks>0即工作；任务提示只从latest_active白名单display_task/model/source字段生成并清洗，other_active_count>0追加“另有N个”，低余额告警数组非空追加简短“余额低”提示；不解析或展示余额金额/Keychain字段。v1统一任务可能没有可验证PID，保持对上层PolledStatus现有类型兼容：可在SourceResult内部用pid=0哨兵且poller遇0不得查询进程时间、直接Working elapsed=None；有正PID仍沿用现有进程检查。v1不可用/非200/非法时立即尝试旧端点；两者都失败才Disconnected。固定loopback/路径/1秒超时/8KB上限，不接受用户URL。完成后DeepSeek自行做代码与安全审查、自修并运行cargo test。
+acceptance_commands: cargo test
+model: deepseek-v4-flash
+reasoning_effort: max
+project_access: write
+constraints: 项目目录限定为desktop-pet/core；只允许修改src/status_source.rs、src/poller.rs、src/lib.rs及必要测试，禁止改Cargo依赖/桌宠UI/Tauri/配置/安装目录；零外部依赖；保持现有公共类型尽量兼容；不得访问余额API/Keychain/网络真实服务，测试用本机假TCP；不得输出敏感字段；最多自修两轮。审查fallback只在v1失败时发生、pid=0不查询、低余额只提示不显示金额。
+deliverables: v1统一状态优先+旧接口fallback；多任务/低余额鲸鱼娘提示；无PID工作态；完整Rust测试与DeepSeek自审结果。

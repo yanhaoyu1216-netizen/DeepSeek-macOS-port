@@ -1,0 +1,8 @@
+task: 鲸鱼娘正式端口状态烟雾测试
+goal: 只读确认当前目录中monitor_server.py、app.js、index.html存在，然后输出一句“状态烟雾测试完成”。不得修改任何文件。
+acceptance_commands: test -f monitor_server.py && test -f app.js && test -f index.html
+model: deepseek-v4-flash
+reasoning_effort: max
+project_access: read
+constraints: 禁止修改文件；禁止读取Keychain、用户配置或API Key；禁止访问外部网络；禁止执行Windows脚本。
+deliverables: 一句完成结论。

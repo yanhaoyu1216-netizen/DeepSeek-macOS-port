@@ -1,0 +1,8 @@
+task: 修复Codex与Hermes request事件账户字段契约
+goal: 修复worker-integration通用客户端/helper产生的requests/start与requests/end事件被Monitor HTTP 400 invalid_event拒绝的问题。真实待发送事件包含account_id，但后端严格契约REQUEST_START_ALLOWED/REQUEST_END_ALLOWED只允许common字段、task_id/external_task_id、request_id/external_request_id、model及结束usage/status字段，账户从task继承；heartbeat同样不允许account_id。任务start/end仍必须保留account_id。修改clients/whale_monitor_client.py与codex_worker_monitor.py，使每类事件严格遵循后端白名单；Hermes即使builder传入account_id也必须在request事件清洗时剥离。重放旧pending request/heartbeat时也必须在发送前重新sanitize并剥离多余account_id，使现有队列可恢复；不得删除或伪造事件。
+acceptance_commands: PYTHONDONTWRITEBYTECODE=1 python3 clients/whale_monitor_client.py --self-check && PYTHONDONTWRITEBYTECODE=1 python3 codex_worker_monitor.py --self-check && sh -n deepseek-worker
+model: deepseek-v4-flash
+reasoning_effort: max
+project_access: write
+constraints: 仅修改clients/whale_monitor_client.py、codex_worker_monitor.py及必要fixture/README；不得修改Monitor后端白名单、真实安装目录、模型/配置/API Key/Keychain。新增与后端精确字段集合一致的回归测试：task事件含account_id；request和heartbeat不含；旧pending含account_id重放前被剥离；usage数字保留；事件id/关联task不变。保持0600、5MB、幂等、fail-open、0.5秒与隐私字段拒绝。不得访问外网/Keychain或执行Windows脚本。DeepSeek自行协议/隐私/重放审查。
+deliverables: 通用客户端严格事件白名单；Codex helper兼容；旧队列安全重放；全部自检；DeepSeek自审结论。

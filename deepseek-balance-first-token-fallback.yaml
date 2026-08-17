@@ -1,0 +1,15 @@
+task: 实现余额差优先与官方 Token 定价兜底
+goal: 新任务优先采用有效的账户余额差核算；当结束余额因上游延迟、零差值、快照异常等无法可靠分摊时，若已有合法 Token 用量与本地官方定价，则退回 token_local_estimate，避免笼统未核算。
+acceptance_commands: python3 accounting.py --self-check && python3 accounting_service.py --self-check && python3 unified_store.py --self-check && python3 monitor_server.py --self-check && node --check app.js
+model: deepseek-v4-flash
+reasoning_effort: max
+project_access: write
+constraints: |
+  仅修改 monitor-source 内与核算引擎、测试、说明以及定价配置有关的文件。不得访问网络、Keychain、API Key、用户配置、默认 Codex/GPT 模型或 Windows 脚本。
+  用户要求的语义优先级为：upstream_exact > 有效且可可靠分摊的 balance_delta_estimate > token_local_estimate > unavailable。余额差无效时不得直接返回 unavailable，而应继续尝试合法 Token 估算；两种都不可用才 unavailable。
+  保留 cached_tokens 必须为 input_tokens 子集、未知模型/币种/账户不得估价、Decimal 本地计算、重叠任务分摊与不造数等现有安全约束。
+  为生产安装新增严格符合现有 PricingRegistry schema 的 pricing.json，只包含 deepseek / deepseek-v4-flash / CNY：每百万缓存命中输入 0.02 元、缓存未命中输入 1 元、输出 2 元。数据来自 DeepSeek 官方“模型 & 价格”页面，2026-08-08 核验。不得增加 schema 不允许的备注字段。
+  更新自检覆盖：有效余额差优先于 Token；零差值/上游延迟时回退 Token；充值/负差时回退 Token；缺价格或非法 Token 时仍 unavailable；现有重叠任务行为不回归。
+  app.js 保留“余额差估算”“本地 Token 估算”的不同标签以及刚完成的旧记录原因文案。
+  不回填或改写旧数据库记录，不伪造旧费用。
+deliverables: 修改摘要、测试结果、文件列表、安装 pricing.json 所需的目标路径与权限；先自行审查，最多自修两轮。

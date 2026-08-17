@@ -1,0 +1,17 @@
+task: 修复桌面宠物把统一任务无PID工作态误判为断线
+goal: Monitor 的 /api/v1/status 报告 active_tasks>0 时，即使统一任务没有真实进程 PID，桌面宠物也必须显示工作图；真实 PID 路径仍保持正整数严格校验，断线/休息/收尾和三张资产映射不得回归。
+acceptance_commands: npm test && npm run build && cargo test --manifest-path core/Cargo.toml && cargo test --manifest-path src-tauri/Cargo.toml
+model: deepseek-v4-flash
+reasoning_effort: max
+project_access: write
+constraints: |
+  仅修改 desktop-pet 项目内完成此修复所需的 Rust/TypeScript 类型、状态转换与测试；不得修改 monitor-source、API Key、Keychain、默认 Codex/GPT 配置、Worker 模型或 Windows 脚本，不得访问网络。
+  已确认根因：core/status_source.rs 用 V1_NO_PID=0 表示 active_tasks>0 但无可验证 PID；poller 正确将其视为 Working；src-tauri snapshot_to_event 继续把 pid=0 发给前端；state-machine.ts 却把 pid<=0 一律转为 disconnected。
+  不允许简单把“所有 pid=0 或缺 pid 的 working 快照”都接受为工作态。必须建立一个显式、白名单、可验证的跨 Rust→TS 标记，区分“统一状态源明确无进程 PID”与“非法/缺失 PID”。建议语义：Rust 对 V1_NO_PID 工作快照发出 hasProcessPid:false 且不暴露伪 PID；真实进程工作快照发出 hasProcessPid:true 且 pid 为正整数。可采用等价但同样严格的命名/结构。
+  TypeScript 状态机仅在显式 hasProcessPid=false 且负载结构合法时接受无 PID 工作态；hasProcessPid=true 时 pid 必须为正整数；缺少标记、矛盾组合、0/负数/小数/字符串 PID 均保持 disconnected invalid。
+  PetState working 应能安全表示“有真实 PID”和“统一任务无 PID”两种情况；任务名和可选开始时间照常展示，不伪造运行时长。
+  保持资产映射：working/finishing -> pet-working，resting -> pet-resting，disconnected -> pet-disconnected；不得交换图片。
+  Rust 测试覆盖：V1_NO_PID 事件显式标记且不冒充真实 PID；真实 PID 事件标记与数值；resting/disconnected 不携带工作 PID 标记。
+  TypeScript 测试覆盖：统一无 PID 工作态成功进入 working；真实正 PID 进入 working；无标记缺 PID、标记矛盾、pid=0/负数/小数/字符串仍断线；working→finishing→resting 和重新工作不回归。
+  运行现有全部测试并自行审查，最多自修两轮。不要安装 /Applications 或覆盖 DMG；安装由主控在验收后完成。
+deliverables: 根因确认、修改摘要、测试结果、文件列表、最终事件协议示例。

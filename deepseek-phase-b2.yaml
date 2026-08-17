@@ -1,0 +1,8 @@
+task: 鲸鱼娘统一监管阶段B2-核算协调与SQLite持久化
+goal: 在monitor-source新增accounting_service.py，把accounting.py与UnifiedStore组合成可测试的本地AccountingCoordinator；允许为必要公共接口最小修改unified_store.py。协调器启动时读取/创建非敏感accounts.json和读取可选pricing.json，同步账户白名单字段到accounts表；生产默认依赖MacOSKeychainReader和DeepSeekBalanceProvider，但全部可注入。接收已经写入UnifiedStore的任务开始/结束边界：按账户触发开始/结束余额快照，空闲账户10分钟刷新；每个BalanceResult按账户/币种写balance_snapshots，失败只写分类原因并保留最后成功快照供stale视图；同账户时间重叠任务按区间连通分组，最后一个重叠任务结束后用请求级上游费用/token/组首尾余额严格执行CostEngine优先级，并把每任务结果写cost_results；重叠组余额差必须只作为组总变化且所有分摊标uncertain/attribution_quality不确定，运行中任务不结算。提供只含非敏感数据的accounts_view、refresh_account、on_task_start、on_task_end、idle_tick接口；一个账户失败不得影响其他账户。不得接HTTP/UI，不得创建Keychain条目。
+acceptance_commands: PYTHONDONTWRITEBYTECODE=1 python3 accounting_service.py --self-check && PYTHONDONTWRITEBYTECODE=1 python3 unified_store.py --self-check && PYTHONDONTWRITEBYTECODE=1 python3 accounting.py --self-check
+model: deepseek-v4-flash
+reasoning_effort: max
+project_access: write
+constraints: 项目目录限定为monitor-source；只允许新增accounting_service.py并为持久化所需最小修改unified_store.py，禁止改monitor_server.py/UI；Python3.9、零第三方依赖；自检全部使用临时目录、假Keychain、假Provider/Transport，绝不访问真实Keychain、网络或用户Application Support；不得保存/输出secret、Authorization、原始余额响应、prompt/response；SQLite新增公共接口必须参数化SQL、幂等、保护运行任务并保持原8项自检通过；多币种快照每币种独立行且snapshot_id幂等；默认只创建codex-deepseek非敏感配置，不擅自创建Hermes账户；最多自修两轮。
+deliverables: AccountingCoordinator及完整自检；UnifiedStore最小快照/归组/费用持久化公共接口；测试覆盖默认账户同步、两账户隔离、任务首尾快照、10分钟空闲、失败stale、上游准确/token本地/余额差/不可用四级结果、同账户重叠组分摊、跨账户不混组、幂等重放、运行任务保护和无密钥落盘。

@@ -1,0 +1,7 @@
+this is not json
+{"timestamp":"2026-08-08T00:00:00.000Z","event_type":"turn.start","payload":{"usage":{"input_tokens":1}}}
+{"timestamp":"2026-08-08T00:00:01.000Z","event_type":"turn.completed","payload":{"model":"deepseek-v4-flash","usage":{"input_tokens":10,"output_tokens":"5","cached_tokens":2.5,"input_tokens_cache_read":999,"prompt":"should-never-leak"},"message":{"role":"assistant","content":"secret reply"}}}
+{"timestamp":"2026-08-08T00:00:02.000Z","event_type":"turn_completed","payload":{"usage":{"input_tokens":"abc","output_tokens":-3,"cached_tokens":4}}}
+{"timestamp":"2026-08-08T00:00:03.000Z","event_type":"turn.completed","payload":{}}
+{"type":"turn.completed","usage":{"input_tokens":39416,"cached_input_tokens":39168,"cache_write_input_tokens":0,"output_tokens":273,"reasoning_output_tokens":193}}
+{"type":"turn.start","usage":{"input_tokens":999}}

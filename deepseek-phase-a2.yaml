@@ -1,0 +1,8 @@
+task: 鲸鱼娘统一监管阶段A2-服务兼容层与Worker漏检修复
+goal: 在monitor-source目录内把现有monitor_server.py接入已完成的unified_store.py。保留全部旧API和旧MonitorStore行为；新增POST /api/v1/tasks/start、/api/v1/tasks/end、/api/v1/requests/start、/api/v1/requests/end、/api/v1/sources/heartbeat以及GET /api/v1/status、/api/v1/tasks、/api/v1/sources；旧POST /api/events在原有处理成功后幂等映射到source_id=codex-worker的新库。启动时幂等只读导入旧state.json且绝不删除旧文件。修复Worker状态漏检：进程兜底必须同时识别codex exec -p deepseek和codex exec --profile deepseek，并添加回归测试；统一库有活跃任务时/api/worker-status也必须active=true，同时保持旧响应字段兼容。不得改UI、桌宠、Worker脚本、Hermes、Keychain或任何安装目录。
+acceptance_commands: python3 monitor_server.py --self-check && python3 unified_store.py --self-check
+model: deepseek-v4-flash
+reasoning_effort: max
+project_access: write
+constraints: 项目目录被限定为monitor-source；只允许修改monitor_server.py，若集成发现明确缺陷才可最小修改unified_store.py；Python3.9兼容且零第三方依赖；继续只绑定loopback并沿用Origin和请求体限制；不得读取或输出密钥；不得在自检中访问真实Keychain、余额网络或用户Application Support；用临时目录和依赖注入测试；保持现有13项自检全部通过并新增v1路由、旧事件双写幂等、旧state导入、两种profile命令识别、统一活跃状态投影测试；最多自修两轮。
+deliverables: 可测试的UnifiedStore接线与兼容投影；v1阶段A路由；旧事件双写；安全的旧state导入；两种DeepSeek CLI profile写法识别；完整自检结果。最终说明修改文件和测试结果。
